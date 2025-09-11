@@ -179,13 +179,13 @@ class Vehiculo(db.Model):
 class Herramienta(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     nombre = db.Column(db.String(100), nullable=False)
-    descripcion = db.Column(db.Text)
+    marca = db.Column(db.String(100))
+    codigo = db.Column(db.String(20), unique=True, nullable=False)
     categoria = db.Column(db.String(50))
-    cantidad = db.Column(db.Integer, default=1)
     estatus = db.Column(db.String(20), default='Disponible')
-    
     # Relación con el supervisor responsable
     responsable_id = db.Column(db.Integer, db.ForeignKey('empleado.id'))
+    responsable = db.relationship('Empleado', backref='herramientas_asignadas', foreign_keys=[responsable_id])
     
     def __repr__(self):
         return f'<Herramienta {self.nombre}>'

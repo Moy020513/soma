@@ -12,16 +12,23 @@
                     {{ form.hidden_tag() }}
                     
                     <div class="row mb-3">
-                        <div class="col-md-6">
+                        <div class="col-md-4">
                             {{ form.nombre.label(class="form-label") }}
                             {{ form.nombre(class="form-control") }}
                             {% for error in form.nombre.errors %}
                             <span class="text-danger">{{ error }}</span>
                             {% endfor %}
                         </div>
-                        <div class="col-md-6">
+                        <div class="col-md-4">
+                            {{ form.marca.label(class="form-label") }}
+                            {{ form.marca(class="form-control") }}
+                            {% for error in form.marca.errors %}
+                            <span class="text-danger">{{ error }}</span>
+                            {% endfor %}
+                        </div>
+                        <div class="col-md-4">
                             {{ form.categoria.label(class="form-label") }}
-                            {{ form.categoria(class="form-select") }}
+                            {{ form.categoria(class="form-select", id="categoria") }}
                             {% for error in form.categoria.errors %}
                             <span class="text-danger">{{ error }}</span>
                             {% endfor %}
@@ -30,11 +37,8 @@
                     
                     <div class="row mb-3">
                         <div class="col-md-6">
-                            {{ form.cantidad.label(class="form-label") }}
-                            {{ form.cantidad(class="form-control", type="number", min="1") }}
-                            {% for error in form.cantidad.errors %}
-                            <span class="text-danger">{{ error }}</span>
-                            {% endfor %}
+                            {{ form.codigo.label(class="form-label") }}
+                            {{ form.codigo(class="form-control", readonly=true, id="codigo") }}
                         </div>
                         <div class="col-md-6">
                             {{ form.estatus.label(class="form-label") }}
@@ -45,15 +49,7 @@
                         </div>
                     </div>
                     
-                    <div class="row mb-3">
-                        <div class="col-md-12">
-                            {{ form.descripcion.label(class="form-label") }}
-                            {{ form.descripcion(class="form-control", rows="3") }}
-                            {% for error in form.descripcion.errors %}
-                            <span class="text-danger">{{ error }}</span>
-                            {% endfor %}
-                        </div>
-                    </div>
+
                     
                     <div class="row mb-3">
                         <div class="col-md-6">
@@ -66,6 +62,36 @@
                     </div>
                     
                     <link rel="stylesheet" href="{{ url_for('static', filename='css/herramientas.css') }}">
+    <script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const categoriaSelect = document.getElementById('categoria');
+        const codigoInput = document.getElementById('codigo');
+        const prefijos = {
+            'Jardinería': 'JAR',
+            'Limpieza': 'LIM',
+            'Construcción': 'CON',
+            'Electricidad': 'ELE',
+            'Pintura': 'PIN',
+            'Herrería': 'HER',
+            'Carpintería': 'CAR',
+            'Otros': 'OTR'
+        };
+        if (categoriaSelect && codigoInput) {
+            categoriaSelect.addEventListener('change', function() {
+                const categoria = categoriaSelect.value;
+                if (prefijos[categoria]) {
+                    fetch(`/herramientas/next_codigo/${categoria}`)
+                        .then(r => r.json())
+                        .then(data => {
+                            codigoInput.value = data.codigo;
+                        });
+                } else {
+                    codigoInput.value = '';
+                }
+            });
+        }
+    });
+    </script>
                     <div class="d-grid gap-2 d-md-flex justify-content-md-end">
                         <a href="{{ url_for('herramientas.list_herramientas') }}" class="btn btn-cancel-red">
                             <i class="bi bi-x-lg"></i> Cancelar

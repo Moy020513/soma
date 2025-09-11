@@ -110,23 +110,25 @@ class AsignacionForm(FlaskForm):
 
 class HerramientaForm(FlaskForm):
     nombre = StringField('Nombre', validators=[DataRequired()])
+    marca = StringField('Marca', validators=[DataRequired()])
+    codigo = StringField('Código', render_kw={"readonly": True})
     categoria = SelectField('Categoría', choices=[
+        ('', 'Seleccionar...'),
         ('Jardinería', 'Jardinería'),
         ('Limpieza', 'Limpieza'),
-        ('Mantenimiento', 'Mantenimiento'),
         ('Construcción', 'Construcción'),
         ('Electricidad', 'Electricidad'),
-        ('Fontanería', 'Fontanería'),
+        ('Pintura', 'Pintura'),
+        ('Herrería', 'Herrería'),
+        ('Carpintería', 'Carpintería'),
         ('Otros', 'Otros')
     ])
-    cantidad = StringField('Cantidad', validators=[DataRequired()])
     estatus = SelectField('Estatus', choices=[
         ('Disponible', 'Disponible'),
         ('En uso', 'En uso'),
         ('Mantenimiento', 'Mantenimiento'),
         ('Dañado', 'Dañado')
     ])
-    descripcion = TextAreaField('Descripción')
     responsable_id = SelectField('Responsable', coerce=int)
     submit = SubmitField('Guardar')
     
