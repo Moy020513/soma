@@ -13,13 +13,20 @@
     {% endif %}
 </div>
 
+<form method="get" class="mb-3" id="buscador-empresas-form" autocomplete="off">
+    <div class="input-group">
+        <input type="text" name="search" id="search" class="form-control" placeholder="Buscar empresa por nombre" value="{{ search|default('') }}" autocomplete="off">
+    </div>
+</form>
 <div class="card">
     <div class="card-body">
-        <div class="table-responsive">
+        <div class="table-responsive" id="tabla-empresas-container">
+            {% if ajax_tbody %}
             <table class="table table-empresas table-hover">
                 <thead class="table-dark">
                     <tr>
                         <th><i class="bi bi-building"></i> Nombre</th>
+                        <th><i class="bi bi-geo-alt"></i> Dirección</th>
                         <th><i class="bi bi-person"></i> Contacto</th>
                         <th><i class="bi bi-telephone"></i> Teléfono</th>
                         <th><i class="bi bi-envelope"></i> Correo</th>
@@ -32,6 +39,7 @@
                     {% for empresa in empresas %}
                     <tr>
                         <td><strong>{{ empresa.nombre }}</strong></td>
+                        <td>{{ empresa.direccion or '-' }}</td>
                         <td>
                             {% set contactos = empresa.contactos.all() %}
                             {% if contactos|length == 0 %}
@@ -71,7 +79,8 @@
                         </td>
                         {% endif %}
                     </tr>
-                    {% else %}
+                    {% endfor %}
+                    {% if empresas|length == 0 %}
                     <tr>
                         <td colspan="{% if current_user.es_administrador %}5{% else %}4{% endif %}" class="text-center text-muted py-4">
                             <i class="bi bi-building-x" style="font-size: 2rem;"></i>
@@ -83,68 +92,169 @@
                             {% endif %}
                         </td>
                     </tr>
-                    {% endfor %}
+                    {% endif %}
                 </tbody>
             </table>
+            {% else %}
+            <table class="table table-empresas table-hover">
+                <thead class="table-dark">
+                    <tr>
+                        <th><i class="bi bi-building"></i> Nombre</th>
+                        <th><i class="bi bi-geo-alt"></i> Dirección</th>
+                        <th><i class="bi bi-person"></i> Contacto</th>
+                        <th><i class="bi bi-telephone"></i> Teléfono</th>
+                        <th><i class="bi bi-envelope"></i> Correo</th>
+                        {% if current_user.es_administrador %}
+                        <th><i class="bi bi-gear"></i> Acciones</th>
+                        {% endif %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for empresa in empresas %}
+                    <tr>
+                        <td><strong>{{ empresa.nombre }}</strong></td>
+                        <td>{{ empresa.direccion or '-' }}</td>
+                        <td>
+                            {% set contactos = empresa.contactos.all() %}
+                            {% if contactos|length == 0 %}
+                                <span class="text-muted">No especificado</span>
+                            {% elif contactos|length == 1 %}
+                                <span class="contacto-nombre">{{ contactos[0].nombre }}</span>
+                            {% else %}
+                                <span class="contacto-nombre filtro-contacto" tabindex="0" style="cursor:pointer; min-width:120px; display:inline-block; text-align:left; position:relative; background:#fff; border:1.5px solid #222; border-radius:6px; padding:4px 12px 4px 8px; font-size:1rem;">
+                                    <span class="me-2">{{ contactos[0].nombre }}</span>
+                                    <i class="bi bi-caret-down-fill"></i>
+                                </span>
+                                <div class="popover-contactos" style="display:none; position:fixed; z-index:99999; background:#fff; border:1px solid #ccc; border-radius:8px; min-width:180px; box-shadow:0 2px 16px rgba(0,0,0,0.18);">
+                                    <ul class="list-unstyled mb-0">
+                                        {% for c in contactos %}
+                                        <li><a class="dropdown-item contacto-opcion" href="#" data-telefono="{{ c.telefono }}" data-email="{{ c.email }}" data-nombre="{{ c.nombre }}" data-empresa="{{ empresa.id }}">{{ c.nombre }}</a></li>
+                                        {% endfor %}
+                                    </ul>
+                                </div>
+                            {% endif %}
+                        </td>
+                        <td class="contacto-telefono">{{ contactos[0].telefono if contactos|length > 0 else '' }}</td>
+                        <td class="contacto-email">{{ contactos[0].email if contactos|length > 0 else '' }}</td>
+                        {% if current_user.es_administrador %}
+                        <td>
+                            <div class="btn-group btn-group-sm">
+                                <a href="{{ url_for('empresas.edit_empresa', id=empresa.id) }}" 
+                                   class="btn btn-warning" title="Editar">
+                                    <i class="bi bi-pencil"></i>
+                                </a>
+                                <a href="{{ url_for('empresas.delete_empresa', id=empresa.id) }}" 
+                                   class="btn btn-danger" 
+                                   title="Eliminar"
+                                   onclick="return confirm('¿Estás seguro de que deseas eliminar esta empresa? Esta acción no se puede deshacer.')">
+                                    <i class="bi bi-trash"></i>
+                                </a>
+                            </div>
+                        </td>
+                        {% endif %}
+                    </tr>
+                    {% endfor %}
+                    {% if empresas|length == 0 %}
+                    <tr>
+                        <td colspan="{% if current_user.es_administrador %}5{% else %}4{% endif %}" class="text-center text-muted py-4">
+                            <i class="bi bi-building-x" style="font-size: 2rem;"></i>
+                            <p class="mt-2">No hay empresas registradas</p>
+                            {% if current_user.es_administrador %}
+                            <a href="{{ url_for('empresas.create_empresa') }}" class="btn btn-primary mt-2">
+                                Agregar primera empresa
+                            </a>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+            {% endif %}
         </div>
+        <!-- La tabla y lógica de contactos está en tabla_empresas.html -->
+        <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const searchInput = document.getElementById('search');
+            function getTable() {
+                return document.querySelector('#tabla-empresas-container table');
+            }
+            let timeout = null;
+            function fetchTabla() {
+                const params = new URLSearchParams();
+                if (searchInput.value) params.append('search', searchInput.value);
+                fetch(window.location.pathname + '?' + params.toString(), {headers: {'X-Requested-With': 'XMLHttpRequest'}})
+                    .then(r => r.text())
+                    .then(html => {
+                        const tempDiv = document.createElement('div');
+                        tempDiv.innerHTML = html;
+                        const newTbody = tempDiv.querySelector('tbody');
+                        const tabla = getTable();
+                        if (newTbody && tabla) {
+                            tabla.tBodies[0].replaceWith(newTbody);
+                        }
+                        // Reasignar eventos a los nuevos elementos
+                        asignarEventos();
+                    });
+            }
+            searchInput.addEventListener('input', function() {
+                clearTimeout(timeout);
+                timeout = setTimeout(fetchTabla, 250);
+            });
+            function asignarEventos() {
+                // Confirmación para eliminar
+                const deleteButtons = document.querySelectorAll('.btn-danger');
+                deleteButtons.forEach(button => {
+                    button.addEventListener('click', function(e) {
+                        if (!confirm('¿Estás seguro de que deseas eliminar esta empresa?')) {
+                            e.preventDefault();
+                        }
+                    });
+                });
+                // Cambiar datos de contacto al seleccionar otro en el dropdown
+                // Popover de contactos fuera de la tabla
+                let popoverActual = null;
+                document.querySelectorAll('.filtro-contacto').forEach(function(nombreEl) {
+                    nombreEl.addEventListener('click', function(e) {
+                        e.stopPropagation();
+                        // Cerrar cualquier otro popover
+                        document.querySelectorAll('.popover-contactos').forEach(function(pop) { pop.style.display = 'none'; });
+                        // Mostrar el popover de este contacto
+                        const popover = nombreEl.parentElement.querySelector('.popover-contactos');
+                        if (popover) {
+                            // Posicionar el popover justo debajo del nombre, aunque esté en la primera fila
+                            const rect = nombreEl.getBoundingClientRect();
+                            popover.style.display = 'block';
+                            popover.style.top = (rect.bottom + 6) + 'px';
+                            popover.style.left = (rect.left) + 'px';
+                            popoverActual = popover;
+                        }
+                    });
+                });
+                // Selección de contacto
+                document.querySelectorAll('.popover-contactos .contacto-opcion').forEach(function(item) {
+                    item.addEventListener('click', function(e) {
+                        e.preventDefault();
+                        const tr = item.closest('tr');
+                        const nombreEl = tr.querySelector('.contacto-nombre');
+                        nombreEl.textContent = item.dataset.nombre;
+                        tr.querySelector('.contacto-telefono').textContent = item.dataset.telefono || '';
+                        tr.querySelector('.contacto-email').textContent = item.dataset.email || '';
+                        // Cerrar popover
+                        const popover = tr.querySelector('.popover-contactos');
+                        if (popover) popover.style.display = 'none';
+                    });
+                });
+                // Cerrar popover al hacer click fuera
+                document.addEventListener('click', function(e) {
+                    if (popoverActual) {
+                        popoverActual.style.display = 'none';
+                        popoverActual = null;
+                    }
+                });
+            }
+            asignarEventos();
+        });
+        </script>
     </div>
 </div>
-{% endblock %}
-
-{% block scripts %}
-<script>
-// Confirmación para eliminar
-document.addEventListener('DOMContentLoaded', function() {
-    const deleteButtons = document.querySelectorAll('.btn-danger');
-    deleteButtons.forEach(button => {
-        button.addEventListener('click', function(e) {
-            if (!confirm('¿Estás seguro de que deseas eliminar esta empresa?')) {
-                e.preventDefault();
-            }
-        });
-    });
-
-    // Cambiar datos de contacto al seleccionar otro en el dropdown
-    // Popover de contactos fuera de la tabla
-    let popoverActual = null;
-    document.querySelectorAll('.filtro-contacto').forEach(function(nombreEl) {
-        nombreEl.addEventListener('click', function(e) {
-            e.stopPropagation();
-            // Cerrar cualquier otro popover
-            document.querySelectorAll('.popover-contactos').forEach(function(pop) { pop.style.display = 'none'; });
-            // Mostrar el popover de este contacto
-            const popover = nombreEl.parentElement.querySelector('.popover-contactos');
-            if (popover) {
-                // Posicionar el popover justo debajo del nombre, aunque esté en la primera fila
-                const rect = nombreEl.getBoundingClientRect();
-                popover.style.display = 'block';
-                popover.style.top = (rect.bottom + 6) + 'px';
-                popover.style.left = (rect.left) + 'px';
-                popoverActual = popover;
-            }
-        });
-    });
-    // Selección de contacto
-    document.querySelectorAll('.popover-contactos .contacto-opcion').forEach(function(item) {
-        item.addEventListener('click', function(e) {
-            e.preventDefault();
-            const tr = item.closest('tr');
-            const nombreEl = tr.querySelector('.contacto-nombre');
-            nombreEl.textContent = item.dataset.nombre;
-            tr.querySelector('.contacto-telefono').textContent = item.dataset.telefono || '';
-            tr.querySelector('.contacto-email').textContent = item.dataset.email || '';
-            // Cerrar popover
-            const popover = tr.querySelector('.popover-contactos');
-            if (popover) popover.style.display = 'none';
-        });
-    });
-    // Cerrar popover al hacer click fuera
-    document.addEventListener('click', function(e) {
-        if (popoverActual) {
-            popoverActual.style.display = 'none';
-            popoverActual = null;
-        }
-    });
-});
-</script>
 {% endblock %}

@@ -19,8 +19,15 @@ def requiere_gerente(func):
 @login_required
 @requiere_gerente
 def list_empresas():
-    empresas = Empresa.query.all()
-    return render_template('empresas/list.html', title='Empresas', empresas=empresas)
+    search = request.args.get('search', '').strip()
+    query = Empresa.query
+    if search:
+        query = query.filter(Empresa.nombre.ilike(f"%{search}%"))
+    empresas = query.all()
+    if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+        # Solo devolver el tbody para el buscador instantáneo
+        return render_template('empresas/list.html', empresas=empresas, search=search, ajax_tbody=True)
+    return render_template('empresas/list.html', title='Empresas', empresas=empresas, search=search, ajax_tbody=False)
 
 @bp.route('/create', methods=['GET', 'POST'])
 @login_required
